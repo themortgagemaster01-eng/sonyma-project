@@ -20,8 +20,11 @@
 .chat-shell {
   background: #fff; border: 1px solid var(--line); border-radius: 16px;
   overflow: hidden; display: flex; flex-direction: column;
-  min-height: 380px; max-height: min(70vh, 560px);
+  min-height: 420px;
   box-shadow: 0 4px 20px rgba(10,22,40,.08);
+}
+.chat-shell.has-answer {
+  min-height: 0;
 }
 .chat-head {
   background: var(--navy); color: #fff; padding: 14px 16px;
@@ -39,12 +42,20 @@
 .chat-head strong { display: block; font-size: 14px; }
 .chat-head span { font-size: 11px; opacity: .75; }
 .chat-body {
-  flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
-  padding: 16px; background: #f8f9fb; min-height: 160px;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 16px 20px;
+  background: #f8f9fb;
+  min-height: 200px;
+}
+.chat-shell.has-answer .chat-body {
+  min-height: 280px;
+  max-height: none;
 }
 .bubble {
-  max-width: 92%; padding: 11px 13px; border-radius: 14px;
-  font-size: 14px; line-height: 1.5; margin-bottom: 10px;
+  max-width: 94%; padding: 12px 14px; border-radius: 14px;
+  font-size: 15px; line-height: 1.55; margin-bottom: 12px;
   animation: bubbleIn .25s ease;
 }
 @keyframes bubbleIn {
@@ -81,9 +92,17 @@
   padding: 12px 14px 14px; border-top: 1px solid var(--line);
   background: #fff; flex-shrink: 0;
 }
+.chat-shell.has-answer .chat-footer {
+  /* Keep chips available but tighter after an answer */
+}
 .chip-label {
   font-size: 11px; font-weight: 800; color: var(--muted);
   letter-spacing: .04em; text-transform: uppercase; margin-bottom: 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.chip-label .reset-link {
+  font-size: 11px; font-weight: 700; color: var(--red); text-transform: none; letter-spacing: 0;
+  background: none; border: none; cursor: pointer; padding: 0; font-family: inherit;
 }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips button {
@@ -110,6 +129,10 @@
 .quick-cta .primary { background: var(--red); color: #fff; box-shadow: 0 4px 12px rgba(201,31,50,.25); }
 .quick-cta .primary:hover { transform: translateY(-1px); }
 .quick-cta .secondary { background: #fff; color: var(--navy); border: 1.5px solid var(--line); }
+/* Extra bottom space so sticky CTA does not cover answers */
+main.wrap {
+  padding-bottom: 100px;
+}
 </style>
 </head>
 <body class="has-sticky-cta">
@@ -124,7 +147,8 @@
       <a href="/what-is-sonyma.html">SONYMA</a>
       <a href="/guidelines.html">Guidelines</a>
       <a href="/eligible.html">Eligibility</a>
-      <a href="https://www.mortgagenewsdaily.com/mortgage-rates" target="_blank" rel="noopener">Compare Rates</a>
+      <a href="https://hcr.ny.gov/current-rates" target="_blank" rel="noopener">SONYMA Rates</a>
+      <a href="https://www.mortgagenewsdaily.com/mortgage-rates" target="_blank" rel="noopener">Market Rates</a>
       <a href="/meet-robert.html">About Robert</a>
       <a class="nav-cta" href="/eligible.html">Check My Eligibility →</a>
     </nav>
@@ -135,7 +159,8 @@
     <a href="/what-is-sonyma.html">SONYMA</a>
     <a href="/guidelines.html">Guidelines</a>
     <a href="/eligible.html">Eligibility</a>
-    <a href="https://www.mortgagenewsdaily.com/mortgage-rates" target="_blank" rel="noopener">Compare Rates</a>
+    <a href="https://hcr.ny.gov/current-rates" target="_blank" rel="noopener">SONYMA Rates</a>
+    <a href="https://www.mortgagenewsdaily.com/mortgage-rates" target="_blank" rel="noopener">Market Rates (Conventional)</a>
     <a href="/ask-robert.html">Ask Robert</a>
     <a href="/meet-robert.html">About Robert</a>
     <a href="/faq.html">FAQ</a>
@@ -164,7 +189,10 @@
       <div class="bubble ai">Hi — I can help explain SONYMA programs, DPAL, first-time buyer rules, Target Areas, rates, and more. Tap a question below to get started.</div>
     </div>
     <div class="chat-footer">
-      <div class="chip-label">Popular questions</div>
+      <div class="chip-label">
+        <span>Popular questions</span>
+        <button type="button" class="reset-link" id="resetChat" hidden>Clear chat</button>
+      </div>
       <div class="chips" id="chips">
         <button type="button" data-q="How much do I need down?">How much down?</button>
         <button type="button" data-q="What is DPAL?">What is DPAL?</button>
@@ -223,30 +251,66 @@ const answers = {
 
 const body = document.getElementById('chatBody');
 const shell = document.getElementById('chatShell');
+const resetBtn = document.getElementById('resetChat');
+
+function showAnswer(q, a) {
+  shell.classList.add('has-answer');
+  resetBtn.hidden = false;
+
+  body.innerHTML =
+    '<div class="bubble user" id="userBubble">' + q + '</div>' +
+    '<div class="typing" id="typing"><span></span><span></span><span></span></div>';
+
+  // Bring chat to top of viewport so answer isn't under sticky bars
+  shell.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  setTimeout(function () {
+    body.innerHTML =
+      '<div class="bubble user" id="userBubble">' + q + '</div>' +
+      '<div class="bubble ai" id="aiBubble">' + a + '</div>' +
+      '<div class="bubble ai" id="ctaBubble">Want to see how this might apply to your situation? <a href="/eligible.html"><b>Start the Eligibility Explorer →</b></a></div>';
+
+    // Scroll so the answer is fully in view inside the chat body
+    var ai = document.getElementById('aiBubble');
+    if (ai) {
+      // Put user question near top of chat scroll area, answer readable below it
+      body.scrollTop = 0;
+      setTimeout(function () {
+        ai.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 50);
+    }
+
+    // Page scroll: ensure answer isn't covered by sticky CTA
+    setTimeout(function () {
+      var rect = shell.getBoundingClientRect();
+      if (rect.top < 60) {
+        window.scrollBy({ top: rect.top - 72, behavior: 'smooth' });
+      }
+    }, 100);
+  }, 550);
+}
 
 document.getElementById('chips').addEventListener('click', function (e) {
-  const btn = e.target.closest('button[data-q]');
+  var btn = e.target.closest('button[data-q]');
   if (!btn) return;
-  const q = btn.getAttribute('data-q');
-  const a = answers[q] || "That’s a great question for Robert to review with your specific numbers. Try the Eligibility Explorer, or call Robert directly.";
+  var q = btn.getAttribute('data-q');
+  var a = answers[q] || "That’s a great question for Robert to review with your specific numbers. Try the Eligibility Explorer, or call Robert directly.";
 
   document.querySelectorAll('#chips button').forEach(function (b) {
     b.classList.toggle('active', b === btn);
   });
 
-  body.innerHTML =
-    '<div class="bubble user">' + q + '</div>' +
-    '<div class="typing" id="typing"><span></span><span></span><span></span></div>';
-  body.scrollTop = 0;
-  shell.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  showAnswer(q, a);
+});
 
-  setTimeout(function () {
-    body.innerHTML =
-      '<div class="bubble user">' + q + '</div>' +
-      '<div class="bubble ai">' + a + '</div>' +
-      '<div class="bubble ai">Want to see how this might apply to your situation? <a href="/eligible.html"><b>Start the Eligibility Explorer →</b></a></div>';
-    body.scrollTop = 0;
-  }, 650);
+resetBtn.addEventListener('click', function () {
+  shell.classList.remove('has-answer');
+  resetBtn.hidden = true;
+  document.querySelectorAll('#chips button').forEach(function (b) {
+    b.classList.remove('active');
+  });
+  body.innerHTML = '<div class="bubble ai">Hi — I can help explain SONYMA programs, DPAL, first-time buyer rules, Target Areas, rates, and more. Tap a question below to get started.</div>';
+  body.scrollTop = 0;
 });
 
 window.scrollTo(0, 0);
